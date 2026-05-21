@@ -923,34 +923,34 @@ unsigned int CubicLagrangeDiscreteGrid::addFunction(std::vector<std::pair<Eigen:
 	SpinLock mutex;
 	auto t0 = high_resolution_clock::now();
 
-// #pragma omp parallel default(shared)
-	// {
-// #pragma omp for schedule(static) nowait
-	for (int l = 0; l < static_cast<int>(n_nodes); ++l)
+ 	#pragma omp parallel default(shared)
 	{
-		auto x = indexToNodePosition(l);
-		auto &c = coeffs[l];
-
-		if (!pred || pred(x))
-			locs.emplace_back(x, &coeffs[l]);
-		else
-			coeffs[l] = std::numeric_limits<double>::max();
-
-		if (verbose &&
-			(++counter == n_nodes || duration_cast<milliseconds>(high_resolution_clock::now() - t0).count() > 1000u))
+		#pragma omp for schedule(static) nowait
+		for (int l = 0; l < static_cast<int>(n_nodes); ++l)
 		{
-			std::async(std::launch::async, [&]()
+			auto x = indexToNodePosition(l);
+			auto &c = coeffs[l];
+
+			if (!pred || pred(x))
+				locs.emplace_back(x, &coeffs[l]);
+			else
+				coeffs[l] = std::numeric_limits<double>::max();
+
+			if (verbose &&
+				(++counter == n_nodes || duration_cast<milliseconds>(high_resolution_clock::now() - t0).count() > 1000u))
 			{
-				mutex.lock();
-				t0 = high_resolution_clock::now();
-				std::cout << "\r"
-						  << "Construction " << std::setw(20)
-						  << 100.0 * static_cast<double>(counter) / static_cast<double>(n_nodes) << "%";
-				mutex.unlock();
-			});
+				std::async(std::launch::async, [&]()
+				{
+					mutex.lock();
+					t0 = high_resolution_clock::now();
+					std::cout << "\r"
+							  << "Construction " << std::setw(20)
+							  << 100.0 * static_cast<double>(counter) / static_cast<double>(n_nodes) << "%";
+					mutex.unlock();
+				});
+			}
 		}
 	}
-	// }
 
 	m_cells.push_back({});
 	auto &cells = m_cells.back();
